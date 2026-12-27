@@ -1,0 +1,195 @@
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        classpath "com.netflix.nebula:gradle-aggregate-javadocs-plugin:3.0.+"
+    }
+}
+
+plugins {
+    id("base")
+    id "org.sonarqube" version "7.6.0.18749"
+    id "com.gradleup.shadow" version "9.6.1" apply false
+    id "net.fabricmc.fabric-loom" version "1.20.2" apply false
+}
+
+apply plugin: "nebula-aggregate-javadocs"
+
+clean {
+    delete "builds/"
+}
+
+allprojects {
+    ext {
+        majorVersion = "5"
+        minorVersion = "9"
+        // LMili adaptation: pinned version. Upstream derives the build number
+        // from `git rev-list --count HEAD`, which breaks (negative / parse
+        // failure) in a shallow clone or after .git removal.
+        buildVersion = 3986
+
+        fullVersion = majorVersion + "." + minorVersion + "-lmili.1"
+        fullVersionFilename = majorVersion + "." + minorVersion + "-lmili.1"
+        fullVersionSemantic = majorVersion + "." + minorVersion + "-lmili.1"
+    }
+
+    group = "com.djrapitops"
+    version = "$fullVersionFilename"
+}
+
+subprojects {
+    // Build plugins
+    apply plugin: "java-library"
+    apply plugin: "maven-publish"
+
+    // Report plugins
+    apply plugin: "checkstyle"
+    apply plugin: "jacoco"
+
+    ext {
+        daggerVersion = "2.61"
+
+        palVersion = "5.3.1"
+
+        bukkitVersion = "1.13.2-R0.1-SNAPSHOT"
+        spigotVersion = "1.13.2-R0.1-SNAPSHOT"
+        paperVersion = "1.13.2-R0.1-SNAPSHOT"
+        spongeVersion = "14.0.0"
+        nukkitVersion = "1.0-SNAPSHOT"
+        bungeeVersion = "1.16-R0.4"
+        velocityVersion = "3.5.0-SNAPSHOT"
+        redisBungeeVersion = "0.3.8-SNAPSHOT"
+        redisBungeeProxioDevVersion = "0.7.3"
+
+        commonsTextVersion = "1.15.0"
+        commonsCompressVersion = "1.28.0"
+        commonsCodecVersion = "1.23.0"
+        caffeineVersion = "3.3.1"
+        jetbrainsAnnotationsVersion = "26.1.0"
+        jettyVersion = "12.1.16"
+        mysqlVersion = "9.7.0"
+        mariadbVersion = "4.0.0"
+        sqliteVersion = "3.42.0.1"
+        adventureVersion = "4.24.0"
+        hikariVersion = "7.1.0"
+        slf4jVersion = "2.0.20"
+        geoIpVersion = "5.3.0"
+        gsonVersion = "2.15.0"
+        dependencyDownloadVersion = "2.0.0"
+        ipAddressMatcherVersion = "5.6.2"
+        jasyptVersion = "1.9.3"
+
+        bstatsVersion = "3.2.1"
+        placeholderapiVersion = "2.11.5"
+        nkPlaceholderapiVersion = "1.4-SNAPSHOT"
+
+        junitVersion = "6.1.3"
+        mockitoVersion = "5.25.0"
+        seleniumVersion = "4.55.0"
+        testContainersVersion = "1.21.4"
+        awaitilityVersion = "4.4.0"
+        swaggerVersion = "2.2.55"
+        guavaVersion = "33.8.0-jre"
+    }
+
+    repositories {
+        mavenCentral()
+        google()
+        maven { url = "https://hub.spigotmc.org/nexus/content/repositories/snapshots/" } // Spigot
+        maven { url = "https://repo.papermc.io/repository/maven-public/" } // Paper
+        maven { url = "https://repo.spongepowered.org/repository/maven-public/" } // Sponge
+        maven { url = "https://oss.sonatype.org/content/repositories/snapshots" } // BungeeCord
+        maven { url = "https://repo.playeranalytics.net/releases" } // Plan
+        maven { url = "https://repo.md-5.net/content/repositories/snapshots/" } // RedisBungee
+        maven { url = "https://jitpack.io" } // RedisBungee fork
+    }
+
+    dependencies {
+        // Dependency Injection used across the project
+        implementation("com.google.dagger:dagger:$daggerVersion") {
+            exclude group: "org.jspecify", module: "jspecify"
+        }
+        annotationProcessor("com.google.dagger:dagger-compiler:$daggerVersion") {
+            exclude group: "org.jspecify", module: "jspecify"
+        }
+
+        // Required for JUnit to discover tests in modules.
+        testRuntimeOnly("org.junit.platform:junit-platform-launcher:$junitVersion")
+    }
+
+    test {
+        useJUnitPlatform()
+        testLogging {
+            events "passed", "failed", "skipped"
+            exceptionFormat = "full"
+        }
+        finalizedBy jacocoTestReport
+    }
+
+    checkstyle {
+        toolVersion = "10.21.1"
+        getConfigDirectory().set file("$rootProject.projectDir/config/checkstyle")
+    }
+
+    jacocoTestReport {
+        reports {
+            xml.required = true
+            // xml.destination file("${buildDir}/jacoco/report.xml")
+        }
+    }
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(25)
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.release = 25
+        options.encoding = "UTF-8"
+        options.fork = true
+    }
+
+    tasks.withType(Javadoc).configureEach {
+        options.encoding = "UTF-8"
+    }
+}
+
+sonarqube {
+    properties {
+        property "sonar.projectName", "Player Analytics"
+        property "sonar.projectKey", "com.djrapitops:Plan"
+        property "sonar.coverage.jacoco.xmlReportPaths", "build/reports/jacoco/test/jacocoTestReport.xml"
+    }
+}
+
+tasks.register("snapshotVersion") {
+    def textFile = layout.buildDirectory.file("versions/snapshot.txt")
+    doLast {
+        textFile.get().asFile.with {
+            parentFile.mkdirs()
+            write(version as String)
+        }
+    }
+}
+
+tasks.register("jarNameVersion") {
+    def textFile = layout.buildDirectory.file("versions/jar.txt")
+    doLast {
+        textFile.get().asFile.with {
+            parentFile.mkdirs()
+            write("$majorVersion.$minorVersion-build-$buildVersion")
+        }
+    }
+}
+
+tasks.register("humanReadableVersion") {
+    def textFile = layout.buildDirectory.file("versions/human.txt")
+    doLast {
+        textFile.get().asFile.with {
+            parentFile.mkdirs()
+            write(fullVersion)
+        }
+    }
+}
