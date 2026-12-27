@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "plan",
+  "name": "Plan",
+  "version": "${version}",
+  "environment": "server",
+  "entrypoints": {
+    "server": [
+      "net.playeranalytics.plan.PlanFabric"
+    ]
+  },
+  "mixins": [
+    "plan.mixins.json"
+  ],
+  "depends": {
+    "minecraft": ">=26.1",
+    "java": ">=25",
+    "fabricloader": ">=0.18.6",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "fabric-permissions-api-v0": "^0.7.0",
+    "luckperms": "*"
+  }
+}

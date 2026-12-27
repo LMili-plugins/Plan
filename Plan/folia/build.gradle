@@ -1,0 +1,7 @@
+dependencies {
+    runtimeOnly "net.playeranalytics:platform-abstraction-layer-folia:$palVersion"
+}
+
+compileJava {
+    options.release = 17
+}
