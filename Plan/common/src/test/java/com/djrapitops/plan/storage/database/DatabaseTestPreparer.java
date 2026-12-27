@@ -1,0 +1,93 @@
+/*
+ *  This file is part of Player Analytics (Plan).
+ *
+ *  Plan is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU Lesser General Public License v3 as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Plan is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU Lesser General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Lesser General Public License
+ *  along with Plan. If not, see <https://www.gnu.org/licenses/>.
+ */
+package com.djrapitops.plan.storage.database;
+
+import com.djrapitops.plan.component.ComponentSvc;
+import com.djrapitops.plan.delivery.DeliveryUtilities;
+import com.djrapitops.plan.extension.ExtensionSvc;
+import com.djrapitops.plan.identification.ServerInfo;
+import com.djrapitops.plan.identification.ServerUUID;
+import com.djrapitops.plan.settings.config.PlanConfig;
+import com.djrapitops.plan.storage.database.queries.filter.QueryFilters;
+import com.djrapitops.plan.storage.database.transactions.Executable;
+import com.djrapitops.plan.storage.database.transactions.Transaction;
+import utilities.TestConstants;
+
+import java.io.File;
+import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+
+/**
+ * Any interface that extends this should be added to {@link DatabaseTestAggregate} and the tests are run with {@link SQLiteTest} or {@link MySQLTest}.
+ *
+ * @author AuroraLS3
+ */
+public interface DatabaseTestPreparer {
+
+    String[] worlds = new String[]{"TestWorld", "TestWorld2"};
+    UUID playerUUID = TestConstants.PLAYER_ONE_UUID;
+    UUID player2UUID = TestConstants.PLAYER_TWO_UUID;
+    UUID player3UUID = TestConstants.PLAYER_THREE_UUID;
+
+    Database db();
+
+    ServerUUID serverUUID();
+
+    PlanConfig config();
+
+    DBSystem dbSystem();
+
+    ServerInfo serverInfo();
+
+    DeliveryUtilities deliveryUtilities();
+
+    ExtensionSvc extensionService();
+
+    ComponentSvc componentService();
+
+    QueryFilters queryFilters();
+
+    File dataFolder();
+
+    default void execute(Executable executable) {
+        try {
+            db().executeTransaction(new Transaction() {
+                @Override
+                protected void performOperations() {
+                    execute(executable);
+                }
+            }).get();
+        } catch (InterruptedException | ExecutionException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    default void executeTransactions(Transaction... transactions) {
+        for (Transaction transaction : transactions) {
+            try {
+                db().executeTransaction(transaction).get();
+            } catch (InterruptedException | ExecutionException e) {
+                throw new AssertionError(e);
+            }
+        }
+    }
+
+    default void forcePersistenceCheck() {
+        db().close();
+        db().init();
+    }
+}
