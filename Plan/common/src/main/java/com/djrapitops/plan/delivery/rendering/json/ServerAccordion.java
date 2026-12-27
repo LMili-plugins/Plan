@@ -1,0 +1,92 @@
+/*
+ *  This file is part of Player Analytics (Plan).
+ *
+ *  Plan is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU Lesser General Public License v3 as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Plan is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU Lesser General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Lesser General Public License
+ *  along with Plan. If not, see <https://www.gnu.org/licenses/>.
+ */
+package com.djrapitops.plan.delivery.rendering.json;
+
+import com.djrapitops.plan.delivery.domain.container.DataContainer;
+import com.djrapitops.plan.delivery.domain.container.PerServerContainer;
+import com.djrapitops.plan.delivery.domain.keys.PerServerKeys;
+import com.djrapitops.plan.delivery.domain.mutators.SessionsMutator;
+import com.djrapitops.plan.delivery.rendering.json.graphs.Graphs;
+import com.djrapitops.plan.delivery.rendering.json.graphs.pie.WorldPie;
+import com.djrapitops.plan.gathering.domain.WorldTimes;
+import com.djrapitops.plan.identification.ServerUUID;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Utility for creating JSON for Server Accordion
+ *
+ * @author AuroraLS3
+ */
+public class ServerAccordion {
+
+    private final Map<ServerUUID, String> serverNames;
+    private final PerServerContainer perServer;
+    private final String unknown;
+
+    private final Graphs graphs;
+
+    public ServerAccordion(Map<ServerUUID, String> serverNames, PerServerContainer perServer, String unknown, Graphs graphs) {
+        this.serverNames = serverNames;
+        this.perServer = perServer;
+        this.unknown = unknown;
+        this.graphs = graphs;
+    }
+
+    public List<Map<String, Object>> asMaps() {
+        List<Map<String, Object>> servers = new ArrayList<>();
+
+        for (Map.Entry<ServerUUID, DataContainer> entry : perServer.entrySet()) {
+            ServerUUID serverUUID = entry.getKey();
+            DataContainer ofServer = entry.getValue();
+            Map<String, Object> server = new HashMap<>();
+
+            String serverName = serverNames.getOrDefault(serverUUID, unknown);
+            WorldTimes worldTimes = ofServer.getValue(PerServerKeys.WORLD_TIMES).orElse(new WorldTimes());
+            SessionsMutator sessionsMutator = SessionsMutator.forContainer(ofServer);
+
+            server.put("serverName", serverName);
+            server.put("serverUUID", serverUUID.toString());
+
+            server.put("banned", ofServer.getValue(PerServerKeys.BANNED).orElse(false));
+            server.put("operator", ofServer.getValue(PerServerKeys.OPERATOR).orElse(false));
+            server.put("registered", ofServer.getValue(PerServerKeys.REGISTERED).orElse(0L));
+            server.put("lastSeen", sessionsMutator.toLastSeen());
+            server.put("joinAddress", ofServer.getValue(PerServerKeys.JOIN_ADDRESS).orElse("-"));
+
+            server.put("sessionCount", sessionsMutator.count());
+            server.put("playtime", sessionsMutator.toPlaytime());
+            server.put("afkTime", sessionsMutator.toAfkTime());
+            server.put("sessionMedian", sessionsMutator.toMedianSessionLength());
+            server.put("longestSessionLength", sessionsMutator.toLongestSessionLength());
+
+            server.put("mobKills", sessionsMutator.toMobKillCount());
+            server.put("playerKills", sessionsMutator.toPlayerKillCount());
+            server.put("deaths", sessionsMutator.toDeathCount());
+
+            WorldPie worldPie = graphs.pie().worldPie(worldTimes);
+            server.put("worldPieSeries", worldPie.getSlices());
+            server.put("gmSeries", worldPie.toHighChartsDrillDownMaps());
+
+            servers.add(server);
+        }
+        return servers;
+    }
+}
